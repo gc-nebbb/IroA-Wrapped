@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Wrapped del curso</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#14061f;--ink:#eaffd9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#180B22;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:grid;place-items:center;overflow:hidden}
+.stage{position:relative;width:min(100vw,calc(100dvh * 4 / 3));aspect-ratio:1080/810;max-height:100%}
+.scene{position:absolute;inset:0;opacity:0;visibility:hidden}
+.scene.on{opacity:1;visibility:visible}
+.scene canvas{width:100%;height:100%;display:block}
+.scene video{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.hit{position:absolute;left:35.74%;top:77.53%;width:28.52%;height:9.88%;border:0;padding:0;margin:0;background:transparent;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hit:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.fade{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;background:#180B22}
+.loading{position:fixed;inset:0;z-index:20;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;background:#180B22;color:var(--ink)}
+.loading[hidden]{display:none}
+.loading h1{margin:0;font-size:clamp(1.5rem,5vw,3rem)}
+.loading p{margin:0;color:#b9a8ff}
+.wip,.pending{position:absolute;inset:0;container-type:inline-size;display:grid;place-content:center;gap:2cqw;text-align:center;padding:4cqw;background:#170A22}
+.wip{opacity:0;visibility:hidden;transition:opacity .5s ease,visibility .5s}
+.scene.done .wip{opacity:1;visibility:visible}
+.wip b{font-size:16cqw;line-height:1;font-weight:900;letter-spacing:-.02em;color:var(--ink);text-shadow:0 0 5cqw #7b2ff7}
+.wip h2,.pending h2{margin:0;font-size:4.2cqw;font-weight:600}
+.wip p,.pending p{margin:0;font-size:2.6cqw;color:#b9a8ff}
+</style>
+</head>
+<body>
+
+<audio id="music" src="audios/lobby.ogg" preload="auto" loop></audio>
+<audio id="song" src="audios/main%20theme.opus" preload="auto" loop></audio>
+<main class="stage" id="stage">
+  <section class="scene on" data-scene="0" data-bg="#180B22" data-audio="lobby">
+    <video muted loop playsinline preload="auto" aria-label="Animación de inicio: Wrapped del curso"></video>
+    <button class="hit" type="button" data-next aria-label="Revelar Wrapped"></button>
+  </section>
+
+  <section class="scene" data-scene="1" data-bg="#170922" data-audio="lobby">
+    <video muted loop playsinline preload="auto" aria-label="Antes de empezar"></video>
+    <button class="hit" style="left:24.17%;width:21.57%;top:79.01%" type="button" data-prev aria-label="Volver atrás"></button>
+    <button class="hit" style="left:47.22%;width:28.61%;top:79.01%" type="button" data-next aria-label="Revelar Wrapped"></button>
+  </section>
+
+  <section class="scene" data-scene="2" data-bg="#150722" data-out="200" data-audio="main theme" data-song="1" data-next-on-end="1">
+    <video muted playsinline preload="auto" aria-label="Empecemos"></video>
+    <div class="wip" role="status"><b>WIP</b><h2>Estamos trabajando en esto</h2><p>Esta parte del Wrapped todavía no está lista. La canción sigue sonando.</p></div>
+  </section>
+
+  <section class="scene" data-scene="3" data-bg="#150722" data-audio="main theme" data-next-on-end="1">
+    <video muted playsinline preload="auto" aria-label="Bienvenido a Doctops"></video>
+  </section>
+
+  <section class="scene" data-scene="4" data-bg="#150722" data-audio="main theme">
+    <video muted playsinline preload="auto" aria-label="Reconocimientos individuales"></video>
+  </section>
+</main>
+<div class="fade" id="fade"></div>
+<div class="loading" id="loading" role="status" aria-live="polite">
+  <h1>Preparando tu Wrapped</h1>
+  <p id="loading-message">Cargando videos y audio...</p>
+</div>
+
+<script>
+(function(){
+  var scenes=[].slice.call(document.querySelectorAll('.scene')),i=0,busy=false;
+  var fade=document.getElementById('fade');
+  var music=document.getElementById('music'),song=document.getElementById('song');
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function fileUrl(folder,name){
+    return folder+'/'+encodeURIComponent(name);
+  }
+
+  var videoFiles=[
+    '1_titulo.mp4',
+    '2_antes de empezar.mp4',
+    '3_empecemos.mp4',
+    '4_bienvenido a doctops.mp4',
+    '5_reconocimientos_individuales.mp4'
+  ];
+
+  scenes.forEach(function(sc,index){
+    var video=sc.querySelector('video');
+    if(videoFiles[index]){
+      video.src=fileUrl('videos',videoFiles[index])+(index===2||index===3?'?v=2':'');
+      video.load();
+    }else if(!sc.querySelector('.pending')){
+      var pending=document.createElement('div');
+      pending.className='pending';
+      pending.innerHTML='<h2>Archivo pendiente</h2><p>Sube el siguiente video a la carpeta <strong>videos</strong>.</p>';
+      sc.appendChild(pending);
+    }
+  });
+
+  music.load();
+  song.load();
+
+  function swap(n){
+    var v=scenes[i].querySelector('video');if(v)v.pause();
+    scenes[i].classList.remove('on');
+    i=n;scenes[i].classList.add('on');
+    document.body.style.background=scenes[i].dataset.bg;
+    var w=scenes[i].querySelector('video');
+    scenes[i].classList.remove('done');
+    if(w&&w.src)w.preload='auto';
+  }
+
+  function begin(n){
+    var sc=scenes[n];
+    var w=sc.querySelector('video');
+    return startSceneTogether(sc,w);
+  }
+
+  function go(n,instant){
+    if(busy||n<0||n>=scenes.length||n===i)return;
+    if(instant){
+      swap(n);
+      begin(n);
+      return;
+    }
+    busy=true;
+    var from=scenes[i].dataset.bg,to=scenes[n].dataset.bg,t=reduce?120:450,tout=reduce?120:(+scenes[n].dataset.out||450);
+    function opt(d){return {duration:d,fill:'forwards',easing:'ease-in-out'};}
+    fade.animate([{opacity:0,backgroundColor:from},{opacity:1,backgroundColor:from}],opt(t)).finished
+      .then(function(){
+        swap(n);
+        var playback=begin(n);
+        var colorChange=fade.animate([{opacity:1,backgroundColor:from},{opacity:1,backgroundColor:to}],opt(reduce?0:300)).finished;
+        return Promise.all([playback,colorChange]);
+      })
+      .then(function(){
+        return fade.animate([{opacity:1,backgroundColor:to},{opacity:0,backgroundColor:to}],opt(tout)).finished;
+      })
+      .then(function(){fade.getAnimations().forEach(function(x){x.cancel();});busy=false;})
+      .catch(function(){busy=false;});
+  }
+
+  var cvs=scenes.map(function(sc){
+    var v=sc.querySelector('video');if(!v)return null;
+    var c=document.createElement('canvas');c.width=1080;c.height=810;
+    c.setAttribute('role','img');c.setAttribute('aria-label',v.getAttribute('aria-label')||'');
+    sc.insertBefore(c,v);
+    return c.getContext('2d',{alpha:false});
+  });
+  (function paint(){
+    var x=cvs[i],v=scenes[i].querySelector('video');
+    if(x&&v&&v.readyState>=2)x.drawImage(v,0,0,1080,810);
+    requestAnimationFrame(paint);
+  })();
+
+  var songMode=false;
+  var audioContext=null;
+  var lobbyTrack={element:music,label:'audios/lobby.ogg',bufferPromise:null,buffer:null,source:null,failed:false};
+  var songTrack={element:song,label:'audios/main theme.opus',bufferPromise:null,buffer:null,source:null,failed:false};
+
+  function getAudioContext(track){
+    var AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass)return null;
+    try{
+      if(!audioContext)audioContext=new AudioContextClass();
+    }catch(error){
+      console.error('No se pudo iniciar Web Audio para '+track.label+'.',error);
+      return null;
+    }
+    return audioContext;
+  }
+
+  function loadTrackBuffer(track){
+    if(!track.bufferPromise){
+      track.bufferPromise=fetch(track.element.src).then(function(response){
+        if(!response.ok)throw new Error('No se pudo cargar '+track.label+': '+response.status);
+        return response.arrayBuffer();
+      }).then(function(data){
+        return audioContext.decodeAudioData(data);
+      }).then(function(buffer){
+        track.buffer=buffer;
+        return buffer;
+      });
+    }
+    return track.bufferPromise;
+  }
+
+  function prepareTrack(track){
+    if(!getAudioContext(track)||track.failed)return Promise.resolve(false);
+    return loadTrackBuffer(track).then(function(){return true;}).catch(function(error){
+      if(!track.failed)console.error('No se pudo preparar '+track.label+' para reproducir sin interrupciones.',error);
+      track.failed=true;
+      return false;
+    });
+  }
+
+  function playBufferedTrack(track,isSong){
+    if(isSong!==songMode)return Promise.resolve();
+    var context=getAudioContext(track);
+    if(!context||track.failed)return track.element.play().catch(function(){});
+
+    function start(buffer){
+      if(isSong!==songMode||track.source)return;
+      var source=context.createBufferSource();
+      source.buffer=buffer;
+      source.loop=true;
+      source.connect(context.destination);
+      source.start();
+      track.source=source;
+    }
+
+    var resumePromise=context.state==='running'?Promise.resolve():context.resume();
+    var bufferPromise=track.buffer?Promise.resolve(track.buffer):loadTrackBuffer(track);
+    return Promise.all([bufferPromise,resumePromise]).then(function(result){
+      start(result[0]);
+    }).catch(function(error){
+      if(!track.failed)console.error('No se pudo reproducir '+track.label+' sin interrupciones.',error);
+      track.failed=true;
+      if(isSong===songMode)return track.element.play().catch(function(){});
+    });
+  }
+
+  function playLobby(){
+    return playBufferedTrack(lobbyTrack,false);
+  }
+
+  function playSong(){
+    return playBufferedTrack(songTrack,true);
+  }
+
+  function stopTrack(track){
+    track.element.pause();
+    if(track.source){
+      track.source.stop();
+      track.source.disconnect();
+      track.source=null;
+    }
+  }
+
+  function stopLobby(){
+    stopTrack(lobbyTrack);
+  }
+
+  function waitForMedia(el,readyLevel){
+    if(!el||!el.src)return Promise.resolve();
+    if(el.readyState>=readyLevel)return Promise.resolve();
+    if(el.error)return Promise.reject(el.error);
+    return new Promise(function(resolve){
+      function cleanup(){
+        el.removeEventListener('canplay',ready);
+        el.removeEventListener('loadeddata',ready);
+        el.removeEventListener('error',failed);
+      }
+      function ready(){
+        if(el.readyState>=readyLevel){
+          cleanup();
+          resolve();
+        }
+      }
+      function failed(){
+        cleanup();
+        reject(el.error||new Error('No se pudo cargar un recurso multimedia.'));
+      }
+      el.addEventListener('canplay',ready);
+      el.addEventListener('loadeddata',ready);
+      el.addEventListener('error',failed);
+    });
+  }
+
+  function startSceneTogether(sc,w){
+    var useMain=sc.dataset.audio==='main theme';
+    var audioChanged=setSong(useMain);
+    var audioReady=useMain?Promise.all([waitForMedia(song,2),prepareTrack(songTrack)]):Promise.resolve();
+
+    Promise.all([
+      waitForMedia(w,2),
+      audioReady
+    ]).then(function(){
+      if(w&&w.src)w.currentTime=0;
+      if(useMain&&audioChanged&&song.src)song.currentTime=0;
+
+      var playback=[];
+      if(useMain){
+        if(song.src)playback.push(playSong());
+        if(w&&w.src)playback.push(w.play().catch(function(){}));
+      }else{
+        if(w&&w.src)playback.push(w.play().catch(function(){}));
+        playback.push(playLobby());
+      }
+      return Promise.all(playback);
+    });
+  }
+
+  function setSong(on){
+    if(on===songMode){
+      return false;
+    }
+    songMode=on;
+    if(on){
+      stopLobby();
+    }else{
+      stopTrack(songTrack);
+    }
+    return true;
+  }
+
+  var startedAudio=false;
+  function startAudio(){
+    if(!startedAudio){
+      startedAudio=true;
+      var initialScene=scenes[i];
+      var initialVideo=initialScene.querySelector('video');
+      if(initialScene.dataset.audio!=='main theme')playLobby();
+      startSceneTogether(initialScene,initialVideo);
+      return;
+    }
+    if(songMode){
+      if(song.src)playSong();
+    }else{
+      playLobby();
+    }
+  }
+
+  scenes.forEach(function(sc,index){
+    var v=sc.querySelector('video');
+    if(v&&sc.dataset.nextOnEnd)v.addEventListener('ended',function(){go(index+1,true);});
+    else if(v&&sc.dataset.song)v.addEventListener('ended',function(){sc.classList.add('done');});
+  });
+  ['pointerdown','keydown','touchend'].forEach(function(ev){document.addEventListener(ev,startAudio);});
+  document.addEventListener('click',function(e){
+    if(e.target.closest('[data-next]'))go(i+1);
+    else if(e.target.closest('[data-prev]'))go(0);
+  });
+
+  var loading=document.getElementById('loading'),loadingMessage=document.getElementById('loading-message');
+  Promise.all(
+    scenes.map(function(sc){return waitForMedia(sc.querySelector('video'),2);})
+      .concat([waitForMedia(music,2),waitForMedia(song,2),prepareTrack(lobbyTrack),prepareTrack(songTrack)])
+  ).then(function(){
+    loading.hidden=true;
+  }).catch(function(error){
+    console.error('No se pudieron precargar los medios del Wrapped.',error);
+    loadingMessage.textContent='No se pudieron cargar los videos o el audio. Recarga la página para intentarlo de nuevo.';
+  });
+})();
+</script>
+</body>
+</html>
